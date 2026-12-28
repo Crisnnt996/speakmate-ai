@@ -1,10 +1,16 @@
 import cors from "cors";
 import express, { type Express } from "express";
 import type { Env } from "./config/env.js";
+import type { SpeechTokenProvider } from "./domain/ports/speechToken.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errors.js";
+import { createSpeechRouter } from "./modules/speech/speech.routes.js";
+
+export interface AppDependencies {
+  speechTokenProvider: SpeechTokenProvider;
+}
 
 // Tạo app nhưng không mở cổng, để test gọi trực tiếp được bằng Supertest.
-export function createApp(env: Pick<Env, "FRONTEND_ORIGIN">): Express {
+export function createApp(env: Pick<Env, "FRONTEND_ORIGIN">, deps: AppDependencies): Express {
   const app = express();
   app.disable("x-powered-by");
 
@@ -14,8 +20,7 @@ export function createApp(env: Pick<Env, "FRONTEND_ORIGIN">): Express {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
-
-  // Các module (auth, topics, conversation...) sẽ được gắn tại đây, dưới /api/v1.
+  app.use("/api/v1/speech", createSpeechRouter(deps.speechTokenProvider));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

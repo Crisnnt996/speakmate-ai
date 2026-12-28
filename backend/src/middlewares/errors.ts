@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ErrorRequestHandler, RequestHandler, Response } from "express";
+import { AppError } from "../common/appError.js";
 
 // Định dạng lỗi thống nhất của mọi API (roadmap, mục 6.1).
 function sendError(
@@ -22,6 +23,14 @@ export const notFoundHandler: RequestHandler = (_req, res) => {
 // Express nhận biết error handler nhờ có đủ 4 tham số, nên phải giữ `_next`.
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   const requestId = randomUUID();
+
+  if (err instanceof AppError) {
+    const { status, code, message, retryable } = err;
+    if (status >= 500) console.error(`[${requestId}]`, code, err.cause ?? "");
+    sendError(res, status, { code, message, requestId, retryable });
+    return;
+  }
+
   const status = getClientErrorStatus(err);
 
   if (status !== undefined) {

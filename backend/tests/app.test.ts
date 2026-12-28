@@ -4,7 +4,10 @@ import { createApp } from "../src/app.js";
 import { loadEnv } from "../src/config/env.js";
 
 const origin = "http://localhost:5173";
-const app = createApp({ FRONTEND_ORIGIN: origin });
+const app = createApp(
+  { FRONTEND_ORIGIN: origin },
+  { speechTokenProvider: { issueToken: async () => ({ token: "token-gia", region: "eastus" }) } },
+);
 
 describe("app", () => {
   it("trả trạng thái ok ở /api/health và cho phép frontend gọi", async () => {

@@ -26,3 +26,22 @@ button {
   font: inherit;
   cursor: pointer;
 }
+
+.speech-poc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.scores {
+  margin: 0;
+  text-align: left;
+}

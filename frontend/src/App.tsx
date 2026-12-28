@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SpeechPoc } from './pages/SpeechPoc/SpeechPoc'
 import { checkHealth } from './services/apiClient'
 import './App.css'
 
@@ -10,7 +11,7 @@ const statusText: Record<Status, string> = {
   failed: 'Không kết nối được',
 }
 
-// Trang tạm của G01: chỉ xác nhận frontend gọi được backend.
+// Trang tạm của G01: kiểm tra kết nối backend và thử giọng nói.
 function App() {
   const [status, setStatus] = useState<Status>('checking')
   const [attempt, setAttempt] = useState(0)
@@ -45,6 +46,7 @@ function App() {
           </button>
         </>
       )}
+      {status === 'connected' && <SpeechPoc />}
     </main>
   )
 }

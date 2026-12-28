@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Bí mật
+.env
+.env.*
+!.env.example
+
+# Tệp người dùng tải lên và âm thanh tạm
+uploads/
+tmp/
+*.wav
+*.webm

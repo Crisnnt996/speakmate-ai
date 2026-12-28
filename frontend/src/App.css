@@ -1,0 +1,28 @@
+.status-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 20px;
+}
+
+.status {
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+
+.status-connected {
+  color: light-dark(#13703a, #6fdc9a);
+}
+
+.status-failed {
+  color: light-dark(#b3261e, #ff9b93);
+}
+
+button {
+  min-height: 44px;
+  padding: 8px 20px;
+  font: inherit;
+  cursor: pointer;
+}

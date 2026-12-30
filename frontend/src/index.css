@@ -143,6 +143,7 @@ q { font-style: italic; }
 .gallery { display: grid; gap: 0.7rem; margin-top: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .media { margin: 0; }
 .media img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--page); }
+.media-video { grid-column: 1 / -1; }
 .media iframe { display: block; width: 100%; min-width: 240px; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }
 .media small { display: block; overflow-wrap: anywhere; }
 .feedback { margin-top: 0.7rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }

@@ -106,7 +106,12 @@ export function useRoom(session: Session, greet: boolean) {
     try {
       const result = await api.sendTurn(session.id, turn)
       if (left.current) return
-      setMessages((current) => [...current, ...result.messages])
+      const closed = (message: Message) =>
+        result.closedProposals.find(({ id }) => id === message.videoProposal?.id) ?? message.videoProposal
+      setMessages((current) => [
+        ...current.map((message) => ({ ...message, videoProposal: closed(message) })),
+        ...result.messages,
+      ])
       setNotices(result.notices)
       setPartial('')
       setAttachment(undefined)

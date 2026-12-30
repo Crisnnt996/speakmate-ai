@@ -297,13 +297,20 @@ export class ConversationService {
           return [];
         })
       : [];
+    const shown = found.length
+      ? await db.mediaItem.findMany({
+          where: { message: { sessionId: session.id } },
+          select: { externalId: true },
+        })
+      : [];
+    const fresh = found.filter((image) => !shown.some((s) => s.externalId === image.externalId));
     const message = await db.message.create({
       data: {
         sessionId: session.id,
         role: "ASSISTANT",
         turnIndex,
         content: plan.reply.text,
-        media: { create: found.map((image) => ({ kind: "IMAGE" as const, ...image })) },
+        media: { create: fresh.map((image) => ({ kind: "IMAGE" as const, ...image })) },
         ...(plan.videoQuery && { videoProposal: { create: { query: plan.videoQuery } } }),
       },
     });
@@ -359,6 +366,12 @@ export class ConversationService {
   #turnDto(session: FullSession, index: number, notices: string[]) {
     return {
       messages: session.messages.slice(index, index + 2).map((m) => toMessageDto(session, m)),
+      // Để giao diện bỏ nút của đề xuất đã được trả lời bằng lời nói.
+      closedProposals: session.messages.flatMap(({ videoProposal }) =>
+        videoProposal && videoProposal.status !== "PENDING"
+          ? [{ id: videoProposal.id, status: videoProposal.status }]
+          : [],
+      ),
       notices,
     };
   }

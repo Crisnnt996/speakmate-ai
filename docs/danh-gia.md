@@ -23,7 +23,7 @@
 
 ### Kiểm thử tự động
 
-Chạy bằng `npm.cmd test` ở `backend` (56 bài, dùng PostgreSQL thật, AI và mạng được thay bằng bản giả) và `frontend` (4 bài). Tất cả đạt ngày 30/12/2026.
+Chạy bằng `npm.cmd test` ở `backend` (57 bài, dùng PostgreSQL thật, AI và mạng được thay bằng bản giả) và `frontend` (4 bài). Tất cả đạt ngày 30/12/2026.
 
 | Mã | Kịch bản | Kết quả mong đợi |
 |---|---|---|
@@ -58,7 +58,7 @@ R01, R02, R03, R05, R07, R08 dùng giọng tổng hợp phát vào micro giả l
 | R08 | Câu mẫu "I think she said something nice", cố tình đọc sai | Báo từ "something" chưa rõ, **không** báo "think". Cho thấy chấm tự động có thể sót |
 | R09 | Kết thúc buổi | Có tóm tắt, lỗi, từ vựng, bài nghe, bài nói tiếp theo; các mục vào lịch ôn |
 | R10 | Màn hình 375 × 812 (điện thoại) và 768 × 1024 (máy tính bảng), giả lập trong trình duyệt | Không tràn ngang, nút nói luôn thấy được |
-| R11 | Tìm và phát video YouTube | **Chưa thử với YouTube thật.** Mới kiểm tra bằng dữ liệu giả (T10) |
+| R11 | Tìm và phát video YouTube | Tìm được video thật về cách làm sushi. Đồng ý bằng nút hoặc bằng câu "Yes, please." đều mở được. Video phát ngay trong trang, xem xong AI hỏi về nội dung |
 
 Ở phiên bản đầu của R04, câu "My mother cooks sushi at home" bị hiểu nhầm là đồng ý xem video. Nhóm đổi công cụ để AI phải chọn giữa đồng ý, từ chối và chưa trả lời, rồi thử lại như trên.
 

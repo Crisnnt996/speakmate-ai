@@ -213,6 +213,18 @@ describe.skipIf(!databaseUrl)("API", () => {
       await turn(agent, session.id, "I'm curious about sushi");
       const res = await turn(agent, session.id, "Yes, please");
       expect(res.body.messages[1].media).toMatchObject([{ kind: "VIDEO" }]);
+      expect(res.body.closedProposals).toMatchObject([{ status: "ACCEPTED" }]);
+    });
+
+    it("không hiện lại ảnh đã có trong buổi nói", async () => {
+      const { agent } = await newUser();
+      const session = await startFree(agent);
+      const show = { name: "show_images", args: { subjects: ["Sushi"] } };
+      ai.toolCalls = [[say("Look!"), show], [say("Nice!"), show]];
+      const first = await turn(agent, session.id, "I like sushi");
+      const second = await turn(agent, session.id, "Sushi is great");
+      expect(first.body.messages[1].media).toHaveLength(1);
+      expect(second.body.messages[1].media).toHaveLength(0);
     });
 
     it("chủ đề có sẵn và buổi luyện tự tạo đưa đúng kế hoạch cho AI", async () => {

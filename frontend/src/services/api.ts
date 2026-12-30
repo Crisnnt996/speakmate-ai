@@ -151,6 +151,12 @@ async function post<T>(url: string, body?: unknown, options = {}): Promise<T> {
   return (await apiClient.post<T>(url, body, options)).data
 }
 
+export interface TurnResult {
+  messages: Message[]
+  closedProposals: NonNullable<Message['videoProposal']>[]
+  notices: string[]
+}
+
 export const api = {
   register: (input: { email: string; password: string; name: string }) =>
     post('/auth/register', input),
@@ -167,7 +173,7 @@ export const api = {
   session: (id: string) => get<Session>(`/sessions/${id}`),
   deleteSession: (id: string) => apiClient.delete(`/sessions/${id}`),
   sendTurn: (id: string, turn: Turn) =>
-    post<{ messages: Message[]; notices: string[] }>(`/sessions/${id}/messages`, turn, slow),
+    post<TurnResult>(`/sessions/${id}/messages`, turn, slow),
   answerVideo: (id: string, proposalId: string, accepted: boolean) =>
     post<Session>(`/sessions/${id}/video-answer`, { proposalId, accepted }, slow),
   endSession: (id: string) => post<Report>(`/sessions/${id}/end`, undefined, slow),

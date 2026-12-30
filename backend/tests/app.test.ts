@@ -6,7 +6,10 @@ import { loadEnv } from "../src/config/env.js";
 const origin = "http://localhost:5173";
 const app = createApp(
   { FRONTEND_ORIGIN: origin },
-  { speechTokenProvider: { issueToken: async () => ({ token: "token-gia", region: "eastus" }) } },
+  {
+    speechTokenProvider: { issueToken: async () => ({ token: "token-gia", region: "eastus" }) },
+    aiProvider: { generateReply: async () => ({ assistantText: "Hi!", feedback: [] }) },
+  },
 );
 
 describe("app", () => {

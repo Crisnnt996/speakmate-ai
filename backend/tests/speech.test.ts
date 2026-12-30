@@ -10,7 +10,10 @@ const KEY = "key-bi-mat-gia";
 function requestToken(key: string | undefined = KEY) {
   const app = createApp(
     { FRONTEND_ORIGIN: "http://localhost:5173" },
-    { speechTokenProvider: new AzureSpeechTokenProvider(key, "eastus") },
+    {
+      speechTokenProvider: new AzureSpeechTokenProvider(key, "eastus"),
+      aiProvider: { generateReply: async () => ({ assistantText: "Hi!", feedback: [] }) },
+    },
   );
   return request(app).post("/api/v1/speech/token");
 }

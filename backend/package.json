@@ -1,7 +1,7 @@
 {
   "name": "speakmate-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "Backend SpeakMate AI",
   "main": "dist/server.js",
   "directories": {
     "test": "tests"
@@ -14,7 +14,8 @@
     "start": "node dist/server.js",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:deploy": "prisma migrate deploy"
   },
   "keywords": [],
   "author": "",

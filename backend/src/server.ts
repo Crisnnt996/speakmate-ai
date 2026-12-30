@@ -10,7 +10,7 @@ import { AzureSpeechTokenProvider } from "./providers/speech/azureSpeechToken.pr
 const env = loadEnv();
 const app = createApp({
   db: createPrismaClient(env.DATABASE_URL),
-  ai: new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL),
+  ai: new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODELS),
   images: new WikimediaImageProvider(),
   videos: new YouTubeVideoProvider(env.YOUTUBE_API_KEY),
   speechTokens: new AzureSpeechTokenProvider(env.AZURE_SPEECH_KEY, env.AZURE_SPEECH_REGION),

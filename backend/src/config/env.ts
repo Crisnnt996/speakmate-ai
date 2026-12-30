@@ -17,10 +17,15 @@ const envSchema = z.object({
     error: "Region viết liền, chữ thường, ví dụ southeastasia",
   }),
   GEMINI_API_KEY: optionalText,
-  // Tên model cũng nằm trong địa chỉ gọi Gemini.
-  GEMINI_MODEL: optionalText.refine((v) => v === undefined || /^[a-z0-9.-]+$/.test(v), {
-    error: "Tên model chỉ gồm chữ thường, số, dấu chấm và gạch ngang",
-  }),
+  // Model chính, rồi các model dự phòng, cách nhau bằng dấu phẩy.
+  GEMINI_MODELS: z
+    .string()
+    .default("gemini-3.5-flash-lite,gemini-3.1-flash-lite")
+    .transform((value) => value.split(",").map((name) => name.trim()).filter(Boolean))
+    // Tên model nằm trong địa chỉ gọi Gemini, nên giới hạn ký tự.
+    .refine((names) => names.every((name) => /^[a-z0-9.-]+$/.test(name)), {
+      error: "Tên model chỉ gồm chữ thường, số, dấu chấm và gạch ngang",
+    }),
   YOUTUBE_API_KEY: optionalText,
 });
 

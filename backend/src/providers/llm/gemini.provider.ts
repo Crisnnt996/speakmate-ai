@@ -4,7 +4,8 @@ import { AppError } from "../../common/appError.js";
 import type { AIProvider, AIRequest, AITool, AIToolCall } from "../../domain/ports/aiProvider.js";
 
 const TIMEOUT_MS = 30_000; // Tính cho cả các lần thử lại.
-const RETRY_DELAYS_MS = [1_000, 2_000]; // Chỉ thử lại khi Gemini báo quá tải (503).
+const ATTEMPT_TIMEOUT_MS = 14_000; // Đôi khi một lần gọi treo hẳn; bỏ và thử lần khác.
+const RETRY_DELAYS_MS = [500, 1_500, 2_000];
 const MAX_OUTPUT_TOKENS = 4_096;
 const BLOCKED = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"]);
 
@@ -29,17 +30,21 @@ const responseSchema = z.object({
 
 export class GeminiProvider implements AIProvider {
   readonly #key: string | undefined;
-  readonly #model: string | undefined;
+  readonly #models: readonly string[];
   readonly #retryDelays: readonly number[];
+  readonly #attemptTimeoutMs: number;
 
+  /** `models`: model chính đứng đầu, các model sau dùng thay phiên khi model trước quá tải. */
   constructor(
     key: string | undefined,
-    model: string | undefined,
+    models: readonly string[],
     retryDelays: readonly number[] = RETRY_DELAYS_MS,
+    attemptTimeoutMs = ATTEMPT_TIMEOUT_MS,
   ) {
     this.#key = key;
-    this.#model = model;
+    this.#models = models;
     this.#retryDelays = retryDelays;
+    this.#attemptTimeoutMs = attemptTimeoutMs;
   }
 
   async callTools(request: AIRequest, tools: AITool[]): Promise<AIToolCall[]> {
@@ -77,7 +82,7 @@ export class GeminiProvider implements AIProvider {
 
   async #generate(request: AIRequest, options: object): Promise<Part[]> {
     const key = this.#key;
-    if (!key || !this.#model) {
+    if (!key || this.#models.length === 0) {
       throw new AppError(
         503,
         "AI_NOT_CONFIGURED",
@@ -86,7 +91,6 @@ export class GeminiProvider implements AIProvider {
       );
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.#model}:generateContent`;
     const payload = JSON.stringify({
       systemInstruction: { parts: [{ text: request.systemInstruction }] },
       contents: request.messages.map(({ role, text, file }) => ({
@@ -108,41 +112,47 @@ export class GeminiProvider implements AIProvider {
       ...options,
     });
     const signal = AbortSignal.timeout(TIMEOUT_MS);
-    const send = () =>
-      fetch(url, {
+    const send = async (attempt: number) => {
+      const model = this.#models[attempt % this.#models.length];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: payload,
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(this.#attemptTimeoutMs)]),
       });
+      return { status: response.status, ok: response.ok, body: parseJson(await response.text()) };
+    };
+    // Hết hạn mức (429) thì chờ vài giây cũng vô ích, trừ khi còn model khác.
+    const shouldRetry = (status: number) =>
+      status === 503 || (status === 429 && this.#models.length > 1);
 
-    let response: Response;
-    let body: unknown;
-    try {
-      response = await send();
-      for (const wait of this.#retryDelays) {
-        if (response.status !== 503) break;
-        await response.body?.cancel();
+    for (let attempt = 0; ; attempt += 1) {
+      const wait = this.#retryDelays[attempt];
+      try {
+        const response = await send(attempt);
+        if (response.ok) return readParts(response.body);
+        if (wait === undefined || !shouldRetry(response.status)) {
+          throw toAppError(response.status, response.body);
+        }
         await delay(wait, undefined, { signal });
-        response = await send();
+      } catch (cause) {
+        if (cause instanceof AppError) throw cause;
+        const attemptTimedOut = cause instanceof DOMException && cause.name === "TimeoutError";
+        if (attemptTimedOut && !signal.aborted && wait !== undefined) continue;
+        // Hết giờ trong lúc chờ thử lại sẽ báo AbortError, nên phải xem cả signal.
+        if (signal.aborted || attemptTimedOut) {
+          throw new AppError(504, "AI_TIMEOUT", "Gemini trả lời quá lâu. Hãy thử lại.", true);
+        }
+        throw new AppError(
+          502,
+          "AI_UNREACHABLE",
+          "Không kết nối được Gemini. Hãy kiểm tra mạng.",
+          true,
+          cause,
+        );
       }
-      body = parseJson(await response.text());
-    } catch (cause) {
-      // Kiểm tra signal vì hết giờ trong lúc chờ thử lại sẽ báo AbortError, không phải TimeoutError.
-      if (signal.aborted || (cause instanceof DOMException && cause.name === "TimeoutError")) {
-        throw new AppError(504, "AI_TIMEOUT", "Gemini trả lời quá lâu. Hãy thử lại.", true);
-      }
-      throw new AppError(
-        502,
-        "AI_UNREACHABLE",
-        "Không kết nối được Gemini. Hãy kiểm tra mạng.",
-        true,
-        cause,
-      );
     }
-
-    if (!response.ok) throw toAppError(response.status, body);
-    return readParts(body);
   }
 }
 

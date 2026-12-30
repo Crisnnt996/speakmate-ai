@@ -6,6 +6,11 @@ const MAX_IMAGES = 3;
 
 const replyArgs = z.object({
   text: z.string().trim().min(1).describe("What you say aloud to the learner, in English."),
+  // Buộc AI bám vào câu cuối; nếu không, nó sửa lại cả các câu cũ và trả lời chậm hơn.
+  checkedMessage: z
+    .string()
+    .optional()
+    .describe("Copy only the learner's very last message. Feedback is about this text and nothing else."),
   feedback: z
     .array(
       z.object({
@@ -17,7 +22,7 @@ const replyArgs = z.object({
         important: z.boolean(),
       }),
     )
-    .describe("Real mistakes in the learner's last message only. Empty when there are none."),
+    .describe("Real mistakes inside checkedMessage only. Empty when there are none."),
 });
 
 const imageArgs = z.object({

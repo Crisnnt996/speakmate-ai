@@ -19,7 +19,7 @@ describe("loadEnv", () => {
     [{}, /DATABASE_URL/],
     [{ DATABASE_URL, PORT: "abc" }, /PORT/],
     [{ DATABASE_URL, AZURE_SPEECH_REGION: "evil.com/" }, /REGION/],
-    [{ DATABASE_URL, GEMINI_MODEL: "../evil" }, /MODEL/],
+    [{ DATABASE_URL, GEMINI_MODELS: "ok,../evil" }, /MODEL/],
   ])("báo lỗi rõ khi cấu hình sai (%#)", (env, message) => {
     expect(() => loadEnv(env)).toThrow(message);
   });

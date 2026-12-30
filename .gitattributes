@@ -1,2 +1,1 @@
-# Lưu file văn bản với kiểu xuống dòng LF để hai máy không tạo khác biệt giả.
-* text=auto
+*.cmd text eol=crlf

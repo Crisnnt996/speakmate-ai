@@ -28,7 +28,7 @@ function stubFetch(...responses: (Response | Error)[]) {
 
 describe("GeminiProvider", () => {
   const request = { systemInstruction: "Luật", messages: [{ role: "learner" as const, text: "Hi" }] };
-  const provider = (key: string | undefined = KEY) => new GeminiProvider(key, "model-gia", [0, 0]);
+  const provider = (key: string | undefined = KEY, models = ["model-gia"]) => new GeminiProvider(key, models, [0, 0]);
   const answer = (parts: object[], finishReason = "STOP") =>
     Response.json({ candidates: [{ finishReason, content: { parts } }] });
 
@@ -84,6 +84,34 @@ describe("GeminiProvider", () => {
     const mock = stubFetch(new Response(null, { status: 503 }));
     await expect(provider().callTools(request, [])).rejects.toMatchObject({ code: "AI_OVERLOADED" });
     expect(mock).toHaveBeenCalledTimes(3);
+  });
+
+  it("một lần gọi bị treo thì bỏ và chuyển sang model dự phòng", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      urls.push(url.split("/").at(-1) ?? "");
+      if (urls.length > 1) return Promise.resolve(answer([{ functionCall: { name: "reply" } }]));
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    });
+    const calls = await new GeminiProvider(KEY, ["chinh", "du-phong"], [0], 20).callTools(request, []);
+    expect(calls).toHaveLength(1);
+    expect(urls).toEqual(["chinh:generateContent", "du-phong:generateContent"]);
+  });
+
+  it("chuyển sang model dự phòng khi model chính quá tải hoặc hết hạn mức", async () => {
+    for (const status of [503, 429]) {
+      const mock = stubFetch(
+        new Response(null, { status }),
+        answer([{ functionCall: { name: "reply" } }]),
+      );
+      await provider(KEY, ["chinh", "du-phong"]).callTools(request, []);
+      expect(mock.mock.calls.map(([url]) => String(url).split("/").at(-1))).toEqual([
+        "chinh:generateContent",
+        "du-phong:generateContent",
+      ]);
+    }
   });
 
   it.each([

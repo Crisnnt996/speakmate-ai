@@ -13,7 +13,7 @@ function send(messages: unknown, key: string | undefined = KEY) {
     { FRONTEND_ORIGIN: "http://localhost:5173" },
     {
       speechTokenProvider: { issueToken: async () => ({ token: "token-gia", region: "eastus" }) },
-      aiProvider: new GeminiProvider(key, "model-gia"),
+      aiProvider: new GeminiProvider(key, "model-gia", [0, 0]),
     },
   );
   return request(app).post("/api/v1/conversation/reply").send({ messages });
@@ -107,6 +107,28 @@ describe("POST /api/v1/conversation/reply", () => {
     expect(res.body.error.code).toBe(code);
     expect(res.text).not.toContain(message);
     expect(res.text + JSON.stringify(log.mock.calls)).not.toContain(KEY);
+  });
+
+  it("tự thử lại khi Gemini quá tải tạm thời", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(geminiReply({ assistantText: "Hello!", feedback: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await send([learner("Hi")]);
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [503, 3],
+    [429, 1],
+  ])("Gemini luôn trả %i thì chỉ gọi %i lần", async (status, calls) => {
+    const fetchMock = vi.fn(async () => new Response("", { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await send([learner("Hi")]);
+    expect(res.status).toBe(status);
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
   });
 
   it.each([

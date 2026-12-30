@@ -1,27 +1,37 @@
-export interface ConversationMessage {
+import type { z } from "zod";
+
+export interface InlineFile {
+  mimeType: string;
+  data: Uint8Array;
+}
+
+export interface AIMessage {
   role: "learner" | "assistant";
   text: string;
+  file?: InlineFile | undefined;
 }
 
-export interface ConversationInput {
+export interface AITool {
+  name: string;
+  description: string;
+  args: z.ZodType;
+}
+
+export interface AIToolCall {
+  name: string;
+  args: unknown;
+}
+
+export interface AIRequest {
   systemInstruction: string;
   // Theo thứ tự thời gian; tin nhắn cuối là của người học.
-  messages: ConversationMessage[];
+  messages: AIMessage[];
 }
 
-export interface Feedback {
-  category: "grammar" | "vocabulary";
-  original: string;
-  corrected: string;
-  explanationVi: string;
-}
-
-export interface AIReply {
-  assistantText: string;
-  feedback: Feedback[];
-}
-
-// Module hội thoại chỉ phụ thuộc interface này, nên có thể thay Gemini mà không sửa nghiệp vụ.
+// Nghiệp vụ chỉ phụ thuộc interface này, nên thay nhà cung cấp AI chỉ cần viết một adapter mới.
 export interface AIProvider {
-  generateReply(input: ConversationInput): Promise<AIReply>;
+  /** AI chọn một hoặc nhiều công cụ trong danh sách. Tham số chưa được kiểm tra. */
+  callTools(request: AIRequest, tools: AITool[]): Promise<AIToolCall[]>;
+  /** AI trả về dữ liệu đúng schema. */
+  generateObject<S extends z.ZodType>(request: AIRequest, schema: S): Promise<z.output<S>>;
 }

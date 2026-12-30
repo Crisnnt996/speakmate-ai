@@ -1,5 +1,3 @@
-// Ba bảng lõi để thử kết nối ở G01. G02 sẽ bổ sung các bảng còn lại (roadmap, mục 5.2).
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -21,48 +19,251 @@ enum SessionStatus {
   CANCELLED
 }
 
+enum FeedbackMode {
+  FLUENCY
+  BALANCED
+  ACCURACY
+}
+
+/// Nhân vật giao tiếp, quyết định hình đại diện và cách nói.
+enum Persona {
+  TUTOR
+  PARTNER
+  INTERVIEWER
+}
+
 enum MessageRole {
   LEARNER
   ASSISTANT
 }
 
+enum FeedbackCategory {
+  GRAMMAR
+  VOCABULARY
+  EXPRESSION
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum ReviewKind {
+  GRAMMAR
+  VOCABULARY
+  EXPRESSION
+  PRONUNCIATION
+}
+
 model User {
-  id           String                @id @default(uuid()) @db.Uuid
-  email        String                @unique
-  passwordHash String                @map("password_hash")
-  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions     ConversationSession[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  email                 String                 @unique
+  passwordHash          String                 @map("password_hash")
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  profile               LearnerProfile?
+  authSessions          AuthSession[]
+  sessions              ConversationSession[]
+  attachments           Attachment[]
+  pronunciationAttempts PronunciationAttempt[]
+  reviewItems           ReviewItem[]
 
   @@map("users")
 }
 
+model LearnerProfile {
+  userId       String       @id @map("user_id") @db.Uuid
+  name         String
+  level        String       @default("A2")
+  goals        String       @default("")
+  voice        String       @default("en-US-JennyNeural")
+  speechRate   Float        @default(1) @map("speech_rate")
+  feedbackMode FeedbackMode @default(BALANCED) @map("feedback_mode")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("learner_profiles")
+}
+
+/// Phiên đăng nhập. Chỉ lưu hash của token, không lưu token gốc.
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
 model ConversationSession {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @map("user_id") @db.Uuid
-  mode      SessionMode
-  status    SessionStatus @default(ACTIVE)
-  startedAt DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
-  endedAt   DateTime?     @map("ended_at") @db.Timestamptz(3)
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages  Message[]
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String           @map("user_id") @db.Uuid
+  mode         SessionMode
+  status       SessionStatus    @default(ACTIVE)
+  title        String           @default("")
+  topicId      String?          @map("topic_id")
+  level        String           @default("A2")
+  feedbackMode FeedbackMode     @default(BALANCED) @map("feedback_mode")
+  persona      Persona          @default(PARTNER)
+  aiRole       String           @default("") @map("ai_role")
+  scenario     String           @default("")
+  objectives   String[]
+  vocabulary   String[]
+  questions    String[]
+  startedAt    DateTime         @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt      DateTime?        @map("ended_at") @db.Timestamptz(3)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     Message[]
+  attachments  Attachment[]
+  reviewItems  ReviewItem[]
+  report       SessionReport?
 
   @@index([userId, startedAt])
   @@map("conversation_sessions")
 }
 
 model Message {
-  id           String              @id @default(uuid()) @db.Uuid
-  sessionId    String              @map("session_id") @db.Uuid
-  role         MessageRole
-  turnIndex    Int                 @map("turn_index")
+  id            String              @id @default(uuid()) @db.Uuid
+  sessionId     String              @map("session_id") @db.Uuid
+  role          MessageRole
+  turnIndex     Int                 @map("turn_index")
   /// Do trình duyệt tạo cho lượt của người học, để gửi lại không bị lưu hai lần.
-  clientTurnId String?             @map("client_turn_id") @db.Uuid
-  content      String
-  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  session      ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  clientTurnId  String?             @map("client_turn_id") @db.Uuid
+  content       String
+  /// Từ mà Azure chấm thấp từ âm thanh của lượt này; không suy từ văn bản.
+  weakWords     String[]            @map("weak_words")
+  attachmentId  String?             @map("attachment_id") @db.Uuid
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  session       ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  attachment    Attachment?         @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+  feedbacks     Feedback[]
+  media         MediaItem[]
+  videoProposal VideoProposal?
 
   @@unique([sessionId, turnIndex])
   @@unique([sessionId, clientTurnId])
   @@map("messages")
+}
+
+model Feedback {
+  id          String           @id @default(uuid()) @db.Uuid
+  messageId   String           @map("message_id") @db.Uuid
+  category    FeedbackCategory
+  original    String
+  corrected   String
+  natural     String
+  explanation String
+  important   Boolean
+  message     Message          @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("feedbacks")
+}
+
+/// Ảnh và video lấy từ API thật, kèm nguồn và giấy phép.
+model MediaItem {
+  id           String    @id @default(uuid()) @db.Uuid
+  messageId    String    @map("message_id") @db.Uuid
+  kind         MediaKind
+  externalId   String    @map("external_id")
+  title        String
+  description  String
+  thumbnailUrl String    @map("thumbnail_url")
+  sourceUrl    String    @map("source_url")
+  author       String
+  license      String
+  message      Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("media_items")
+}
+
+/// Đề xuất video chờ người học đồng ý; chỉ tìm video sau khi được chấp nhận.
+model VideoProposal {
+  id        String         @id @default(uuid()) @db.Uuid
+  messageId String         @unique @map("message_id") @db.Uuid
+  query     String
+  status    ProposalStatus @default(PENDING)
+  message   Message        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("video_proposals")
+}
+
+model Attachment {
+  id        String               @id @default(uuid()) @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  sessionId String?              @map("session_id") @db.Uuid
+  mimeType  String               @map("mime_type")
+  data      Bytes
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   ConversationSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@index([userId])
+  @@map("attachments")
+}
+
+model SessionReport {
+  sessionId   String              @id @map("session_id") @db.Uuid
+  content     Json
+  generatedAt DateTime            @default(now()) @map("generated_at") @db.Timestamptz(3)
+  session     ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("session_reports")
+}
+
+model PronunciationAttempt {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  referenceText String   @map("reference_text")
+  /// Điểm do Azure chấm từ âm thanh; null nghĩa là Azure không trả điểm đó.
+  overall       Float?
+  accuracy      Float?
+  fluency       Float?
+  prosody       Float?
+  weakWords     String[] @map("weak_words")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("pronunciation_attempts")
+}
+
+model ReviewItem {
+  id        String               @id @default(uuid()) @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  sessionId String?              @map("session_id") @db.Uuid
+  kind      ReviewKind
+  prompt    String
+  answer    String
+  note      String
+  stage     Int                  @default(0)
+  dueAt     DateTime             @map("due_at") @db.Timestamptz(3)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   ConversationSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  attempts  ReviewAttempt[]
+
+  @@unique([userId, kind, answer])
+  @@index([userId, dueAt])
+  @@map("review_items")
+}
+
+model ReviewAttempt {
+  id           String     @id @default(uuid()) @db.Uuid
+  reviewItemId String     @map("review_item_id") @db.Uuid
+  remembered   Boolean
+  answeredAt   DateTime   @default(now()) @map("answered_at") @db.Timestamptz(3)
+  reviewItem   ReviewItem @relation(fields: [reviewItemId], references: [id], onDelete: Cascade)
+
+  @@index([reviewItemId])
+  @@map("review_attempts")
 }

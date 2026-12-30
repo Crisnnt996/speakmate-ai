@@ -8,10 +8,9 @@ const optionalText = z
   .optional();
 
 // Kiểm tra biến môi trường ngay khi khởi động: cấu hình sai thì dừng sớm với lỗi rõ ràng.
-// Khi tích hợp dịch vụ mới (YouTube, database...), thêm biến của dịch vụ đó vào đây.
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  FRONTEND_ORIGIN: z.url().default("http://localhost:5173"),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: "Hãy điền DATABASE_URL theo README" }),
   AZURE_SPEECH_KEY: optionalText,
   // Region nằm trong địa chỉ gọi Azure, nên chỉ nhận chữ thường và số.
   AZURE_SPEECH_REGION: optionalText.refine((v) => v === undefined || /^[a-z0-9]+$/.test(v), {
@@ -22,6 +21,7 @@ const envSchema = z.object({
   GEMINI_MODEL: optionalText.refine((v) => v === undefined || /^[a-z0-9.-]+$/.test(v), {
     error: "Tên model chỉ gồm chữ thường, số, dấu chấm và gạch ngang",
   }),
+  YOUTUBE_API_KEY: optionalText,
 });
 
 export type Env = z.infer<typeof envSchema>;

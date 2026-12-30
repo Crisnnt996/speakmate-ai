@@ -1,19 +1,20 @@
 import axios from 'axios'
 
-export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api',
-  timeout: 10_000,
-})
+export const apiClient = axios.create({ baseURL: '/api/v1', timeout: 15_000 })
 
-export async function checkHealth(signal: AbortSignal): Promise<void> {
-  const { data } = await apiClient.get<{ status?: string }>('/health', { signal })
-  if (data.status !== 'ok') throw new Error('Phản hồi health không hợp lệ')
+interface ApiError {
+  error?: { code?: string; message?: string }
 }
 
-/** Lấy thông báo dễ hiểu từ lỗi backend (roadmap, mục 6.1) hoặc lỗi thông thường. */
+/** Lấy thông báo dễ hiểu từ lỗi backend hoặc lỗi thông thường. */
 export function getErrorMessage(error: unknown): string {
-  if (axios.isAxiosError<{ error?: { message?: string } }>(error)) {
-    return error.response?.data?.error?.message ?? 'Không gọi được backend. Hãy thử lại.'
+  if (axios.isAxiosError<ApiError>(error)) {
+    if (error.code === 'ECONNABORTED') return 'Máy chủ phản hồi quá lâu. Hãy thử lại.'
+    return error.response?.data?.error?.message ?? 'Không kết nối được máy chủ. Hãy thử lại.'
   }
   return error instanceof Error ? error.message : 'Đã có lỗi. Hãy thử lại.'
+}
+
+export function getErrorCode(error: unknown): string | undefined {
+  return axios.isAxiosError<ApiError>(error) ? error.response?.data?.error?.code : undefined
 }

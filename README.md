@@ -7,7 +7,7 @@
 
 ## Yêu cầu
 
-Node.js 24.11 trở lên và Git. PostgreSQL cần từ bước PoC database.
+Node.js 24.11 trở lên, Git và PostgreSQL 18.
 
 ## Cài đặt lần đầu (Windows PowerShell)
 
@@ -20,6 +20,27 @@ npm.cmd install
 ```
 
 Frontend chạy được mà không cần `.env`; chỉ tạo khi backend không ở cổng 3000.
+
+### Tạo cơ sở dữ liệu
+
+Mỗi thành viên làm một lần trên máy mình. Lệnh đầu hỏi mật khẩu của `postgres` (đặt lúc cài PostgreSQL), rồi yêu cầu đặt mật khẩu mới cho tài khoản `speakmate`. Mật khẩu mới chỉ nên gồm chữ và số.
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\createuser.exe" -h localhost -U postgres --createdb --pwprompt speakmate
+```
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -h localhost -U postgres --owner speakmate --encoding UTF8 --template template0 speakmate
+```
+
+Điền `DATABASE_URL` trong `backend/.env` theo mẫu có sẵn, rồi tạo bảng:
+
+```powershell
+cd backend
+npm.cmd run db:migrate
+```
+
+Chạy lại lệnh cuối mỗi khi kéo code mới có thay đổi trong `backend/prisma`. Xem dữ liệu bằng `npm.cmd run db:studio`.
 
 ## Chạy
 

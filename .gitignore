@@ -13,3 +13,6 @@ uploads/
 tmp/
 *.wav
 *.webm
+
+# Mã Prisma tự sinh khi npm install
+backend/src/generated/

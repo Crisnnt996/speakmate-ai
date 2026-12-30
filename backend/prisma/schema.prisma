@@ -1,0 +1,68 @@
+// Ba bảng lõi để thử kết nối ở G01. G02 sẽ bổ sung các bảng còn lại (roadmap, mục 5.2).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SessionMode {
+  FREE
+  GUIDED
+  CUSTOM
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum MessageRole {
+  LEARNER
+  ASSISTANT
+}
+
+model User {
+  id           String                @id @default(uuid()) @db.Uuid
+  email        String                @unique
+  passwordHash String                @map("password_hash")
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions     ConversationSession[]
+
+  @@map("users")
+}
+
+model ConversationSession {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  mode      SessionMode
+  status    SessionStatus @default(ACTIVE)
+  startedAt DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt   DateTime?     @map("ended_at") @db.Timestamptz(3)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@index([userId, startedAt])
+  @@map("conversation_sessions")
+}
+
+model Message {
+  id           String              @id @default(uuid()) @db.Uuid
+  sessionId    String              @map("session_id") @db.Uuid
+  role         MessageRole
+  turnIndex    Int                 @map("turn_index")
+  /// Do trình duyệt tạo cho lượt của người học, để gửi lại không bị lưu hai lần.
+  clientTurnId String?             @map("client_turn_id") @db.Uuid
+  content      String
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  session      ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, turnIndex])
+  @@unique([sessionId, clientTurnId])
+  @@map("messages")
+}

@@ -2,7 +2,7 @@
 
 ## 1. Tổng quan
 
-SpeakMate là **modular monolith**: một backend, một cơ sở dữ liệu, chia module theo nghiệp vụ. Với nhóm 2 đến 4 người và lượng dùng nhỏ, microservices chỉ thêm việc triển khai mà chưa giải quyết vấn đề nào.
+SpeakMate là **modular monolith**: một backend, một cơ sở dữ liệu, chia module theo nghiệp vụ. Với nhóm 2 người và lượng dùng nhỏ, microservices chỉ thêm việc triển khai mà chưa giải quyết vấn đề nào.
 
 ```mermaid
 flowchart TB
